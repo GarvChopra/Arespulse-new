@@ -177,46 +177,84 @@ _REFRESH_COOKIE = 'areapulse_refresh'
 _COOKIE_SECURE  = _APP_ENV == 'production'   # HTTPS-only in prod
 
 
+def _apply_identity(user):
+    """Populate flask.g + the Jinja2-compat session from an AuthUser."""
+    _g.current_user = user
+    _g.role         = user.role
+    session['user'] = user.name
+    if user.is_gov():
+        session['gov_role'] = user.to_session_dict()
+        session.pop('ngo_role', None)
+    elif user.is_ngo():
+        session['ngo_role'] = user.to_session_dict()
+        session.pop('gov_role', None)
+    else:
+        session.pop('gov_role', None)
+        session.pop('ngo_role', None)
+
+
+def _clear_identity():
+    """Wipe every trace of an authenticated identity (proper logout / expiry)."""
+    _g.current_user = None
+    _g.role         = None
+    session.pop('user', None)
+    session.pop('gov_role', None)
+    session.pop('ngo_role', None)
+    session.pop('google_email', None)
+
+
 @app.before_request
 def _jwt_middleware():
     """
-    Runs before every request.
-    Reads the access_token cookie, validates it, and populates:
-      flask.g.current_user  — AuthUser instance or None
-      flask.g.role          — role string or None
+    Runs before every request. Establishes the request identity from the
+    JWT cookies and keeps ``session['user']`` strictly in sync with it:
 
-    On token expiry the cookie is cleared so the browser re-authenticates.
-    Keeps session['user'] in sync for Jinja2 template compatibility.
+      1. Valid access token           → authenticated.
+      2. Access token missing/expired → try a *transparent* refresh using
+         the refresh-token cookie; on success a fresh access+refresh pair
+         is minted and written back by ``_jwt_refresh_cookies`` (below).
+      3. Neither works                → fully anonymous; any stale
+         ``session['user']`` is cleared so the app never shows a
+         phantom "logged-in" identity.
+
+    This is the single source of truth for auth state — templates and
+    ``login_required`` only ever read ``session['user']``.
     """
-    _g.current_user = None
-    _g.role         = None
+    _g.current_user  = None
+    _g.role          = None
+    _g._refresh_pair = None
 
-    token = request.cookies.get(_ACCESS_COOKIE)
-    if not token:
-        return   # unauthenticated — routes decide whether to reject
+    access = request.cookies.get(_ACCESS_COOKIE)
+    if access:
+        try:
+            payload = auth_service.decode_access_token(access)
+            _apply_identity(auth_service.auth_user_from_payload(payload))
+            return
+        except AuthError:
+            pass  # expired/tampered — fall through to refresh
 
-    try:
-        payload = auth_service.decode_access_token(token)
-        _g.current_user = auth_service.auth_user_from_payload(payload)
-        _g.role         = _g.current_user.role
-        # Keep session['user'] in sync so Jinja2 templates keep working
-        session['user'] = _g.current_user.name
-        if _g.current_user.is_gov():
-            session['gov_role'] = _g.current_user.to_session_dict()
-            session.pop('ngo_role', None)
-        elif _g.current_user.is_ngo():
-            session['ngo_role'] = _g.current_user.to_session_dict()
-            session.pop('gov_role', None)
-        else:
-            session.pop('gov_role', None)
-            session.pop('ngo_role', None)
-    except AuthError:
-        # Token expired or tampered — clear cookie and treat as anonymous
-        _g.current_user = None
-        _g.role         = None
-        session.pop('user', None)
-        session.pop('gov_role', None)
-        session.pop('ngo_role', None)
+    refresh = request.cookies.get(_REFRESH_COOKIE)
+    if refresh:
+        try:
+            result = auth_service.refresh_access_token(refresh, GOV_ACCOUNTS, NGO_ACCOUNTS)
+        except Exception as exc:  # never let auth plumbing 500 a page
+            print(f'[auth] transparent refresh errored: {exc}')
+            result = None
+        if result and result.success:
+            _apply_identity(result.user)
+            _g._refresh_pair = (result.access_token, result.refresh_token)
+            return
+
+    _clear_identity()
+
+
+@app.after_request
+def _jwt_refresh_cookies(response):
+    """Write freshly-minted JWT cookies produced by a transparent refresh."""
+    pair = getattr(_g, '_refresh_pair', None)
+    if pair:
+        _set_jwt_cookies(response, pair[0], pair[1])
+    return response
 
 
 def require_role(*roles: str):
@@ -278,7 +316,9 @@ def _set_jwt_cookies(response, access_token: str, refresh_token: str):
         secure     = _COOKIE_SECURE,
         path       = '/',
     )
-    # refresh_token — long-lived, only sent to /auth/refresh
+    # refresh_token — long-lived. Sent on every path so the before_request
+    # middleware can transparently mint a new access token when the short
+    # one expires (samesite=Strict keeps the CSRF surface closed).
     response.set_cookie(
         _REFRESH_COOKIE,
         refresh_token,
@@ -286,14 +326,15 @@ def _set_jwt_cookies(response, access_token: str, refresh_token: str):
         httponly   = True,
         samesite   = 'Strict',
         secure     = _COOKIE_SECURE,
-        path       = '/auth/refresh',
+        path       = '/',
     )
     return response
 
 
 def _clear_jwt_cookies(response):
-    """Expire both JWT cookies."""
+    """Expire both JWT cookies (both old and new refresh-cookie paths)."""
     response.set_cookie(_ACCESS_COOKIE,  '', expires=0, path='/')
+    response.set_cookie(_REFRESH_COOKIE, '', expires=0, path='/')
     response.set_cookie(_REFRESH_COOKIE, '', expires=0, path='/auth/refresh')
     return response
 
@@ -442,12 +483,31 @@ def debug_dup_check():
     })
 
 
+def login_required(view):
+    """Gate a page behind authentication. Unauthenticated users are sent to /login."""
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get('user'):
+            return redirect(url_for('login', next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
 @app.route('/')
 def home():
-    """Single page — the map IS the app."""
+    """Marketing landing page (Figma node 196-1195)."""
     return render_template(
-        'index.html',
+        'landing.html',
         current_user=session.get('user'),
+        nav='home',
+    )
+
+
+def _map_ctx():
+    return dict(
+        current_user=session.get('user'),
+        nav='home',
+        brand_caps=True,
         maptiler_key=MAPTILER_KEY,
         maptiler_style=MAPTILER_STYLE,
         ai_available=ai_engine.is_available(),
@@ -455,6 +515,34 @@ def home():
         wa_number=os.environ.get('TWILIO_WHATSAPP_NUMBER', '').replace('whatsapp:', '').replace('+', ''),
         wa_join_code=os.environ.get('TWILIO_SANDBOX_CODE', ''),
     )
+
+
+@app.route('/map')
+@login_required
+def map_page():
+    """Live issue map (Figma node 978-156)."""
+    return render_template('map.html', **_map_ctx())
+
+
+@app.route('/report', methods=['GET'])
+@login_required
+def report_page():
+    """Report civic issue form (Figma node 535-71)."""
+    return render_template('report.html', **_map_ctx())
+
+
+@app.route('/about')
+def about_page():
+    return render_template('about.html',
+                           current_user=session.get('user'),
+                           nav='about', brand_caps=bool(session.get('user')),
+                           demo_user=session.get('user'))
+
+
+@app.route('/signin')
+def signin_page():
+    """Legacy alias — login is now a single responsive page."""
+    return redirect(url_for('login', next=request.args.get('next', '')))
 
 
 # ═══════════════════════════════════════════════════════
@@ -465,20 +553,27 @@ def login():
     if request.method == 'POST':
         name = (request.form.get('name') or '').strip()
         pin  = (request.form.get('pin') or '').strip()
+        _nxt = request.form.get('next') or request.args.get('next') or ''
         if not name or len(name) < 2:
-            return render_template('login.html', error='Enter a name (min 2 chars)')
+            return render_template('login.html', error='Enter a name (min 2 chars)', next=_nxt)
         if len(name) > 50:
-            return render_template('login.html', error='Name too long (max 50 chars)')
+            return render_template('login.html', error='Name too long (max 50 chars)', next=_nxt)
 
         # ── Phase 4: delegate to auth_service ────────────────────────────────
         result = auth_service.login(name, pin, GOV_ACCOUNTS, NGO_ACCOUNTS)
         if not result.success:
-            return render_template('login.html', error=result.error)
+            return render_template('login.html', error=result.error, next=_nxt)
 
         # Populate session for Jinja2 backward compatibility
         session['user'] = result.user.name
         session.pop('gov_role', None)
         session.pop('ngo_role', None)
+
+        nxt = (request.form.get('next') or request.args.get('next') or '').strip()
+        if nxt.startswith('/') and not nxt.startswith('//'):
+            safe_next = nxt
+        else:
+            safe_next = None
 
         if result.user.is_gov():
             session['gov_role'] = result.user.to_session_dict()
@@ -487,7 +582,7 @@ def login():
             session['ngo_role'] = result.user.to_session_dict()
             target = url_for('ngo_dashboard')
         else:
-            target = url_for('home')
+            target = safe_next or url_for('map_page')
 
         # Set JWT cookies on the redirect response
         resp = redirect(target)
@@ -499,8 +594,8 @@ def login():
             return redirect(url_for('gov_dashboard'))
         if session.get('ngo_role'):
             return redirect(url_for('ngo_dashboard'))
-        return redirect(url_for('home'))
-    return render_template('login.html')
+        return redirect(url_for('map_page'))
+    return render_template('login.html', next=request.args.get('next', ''))
 
 
 @app.route('/logout')
@@ -734,6 +829,12 @@ def issue_image_api(issue_id):
  
 @app.route('/issues')
 def issues_api():
+    # This is a JSON API. If a browser hits it directly (Accept: text/html),
+    # send them to the real All Issues page instead of dumping raw JSON.
+    _accept = request.headers.get('Accept', '')
+    if 'text/html' in _accept and 'application/json' not in _accept:
+        return redirect(url_for('issues_all_page'))
+
     tag          = (request.args.get('tag')    or '').strip() or None
     status       = (request.args.get('status') or '').strip() or None
     current_user_name = session.get('user') or ''
@@ -800,6 +901,7 @@ def issues_api():
 
 
 @app.route('/report', methods=['POST'])
+@login_required
 def report_api():
     """
     Citizen report submission — thin HTTP adapter.
@@ -807,7 +909,9 @@ def report_api():
     Phase 1: route parses request → builds ReportSubmission → calls service.
     """
     # ── Parse form fields ────────────────────────────────────────────────────
-    user        = (request.form.get('user')        or 'anonymous').strip() or 'anonymous'
+    # The reporter is ALWAYS the authenticated user — never trust a client-
+    # supplied name (this route is @login_required so session['user'] is set).
+    user        = (session.get('user') or request.form.get('user') or 'anonymous').strip() or 'anonymous'
     description = (request.form.get('description') or '').strip()
     area        = (request.form.get('area')        or 'Delhi').strip()
     severity    = (request.form.get('severity')    or 'medium').strip()
@@ -1011,18 +1115,26 @@ def areas_api():
 
 
 # ═══════════════════════════════════════════════════════
-#  GOVERNMENT DASHBOARD — moved to external portal
-#  HTML routes redirect to problem-map-ai-d677.onrender.com
-#  Data API routes (/gov/all, /gov/update-status) remain here
-#  as the external portal calls this backend as its data source.
+#  GOVERNMENT / NGO DASHBOARD
+#  The officer-facing dashboard is a separate deployment. Set
+#  GOV_PORTAL_URL in the environment to hand officers off to it; when it
+#  is not configured we keep them inside this app on the City Intelligence
+#  view rather than bouncing them to a dead external link.
+#  Data API routes (/gov/all, /gov/update-status) always live here.
 # ═══════════════════════════════════════════════════════
-_GOV_PORTAL = 'https://areapulse-1-q4t6.onrender.com'
+_GOV_PORTAL = (os.environ.get('GOV_PORTAL_URL') or '').strip().rstrip('/')
+
+
+def _gov_portal_redirect():
+    if _GOV_PORTAL:
+        return redirect(_GOV_PORTAL + '/login')       # 302 — not cached
+    return redirect(url_for('public_stats'))
 
 
 @app.route('/gov')
 def gov_dashboard():
-    """Redirects to the external government portal."""
-    return redirect(_GOV_PORTAL + '/login', 301)
+    """Officer landing — external portal if configured, else in-app stats."""
+    return _gov_portal_redirect()
 
 
 @app.route('/gov/update-status/<int:issue_id>', methods=['POST'])
@@ -1048,8 +1160,9 @@ def gov_update_status(issue_id):
 #  PUBLIC STATS PAGE (Feature 8)
 # ═══════════════════════════════════════════════════════
 @app.route('/stats')
+@login_required
 def public_stats():
-    """Anonymous, read-only metrics dashboard. No login required."""
+    """City intelligence dashboard (Figma node 233-106). Requires login."""
     issues = get_issues(limit=500)
     now = time.time()
 
@@ -1105,6 +1218,9 @@ def public_stats():
         })
 
     return render_template('stats.html',
+        current_user=session.get('user'),
+        demo_user=session.get('user'),
+        nav='stats', brand_caps=True,
         total=total,
         resolved=resolved,
         overdue=overdue_count,
@@ -1610,10 +1726,13 @@ def whatsapp_status():
 # ═══════════════════════════════════════════════════════════
 #  Navigation pages — rendered via base.html
 # ═══════════════════════════════════════════════════════════
-def _common_ctx():
+def _common_ctx(nav=None):
     """Shared context passed into every navigation template."""
     return dict(
         current_user=session.get("user"),
+        demo_user=session.get("user"),
+        nav=nav,
+        brand_caps=True,
         wa_number=(os.environ.get("TWILIO_WHATSAPP_NUMBER") or "").replace("whatsapp:+", "").replace("whatsapp:", "").replace("+", ""),
         wa_join_code=os.environ.get("TWILIO_SANDBOX_CODE") or "",
         maptiler_key=MAPTILER_KEY,
@@ -1622,18 +1741,21 @@ def _common_ctx():
 
 
 @app.route("/issues-all")
+@login_required
 def issues_all_page():
-    return render_template("issues.html", **_common_ctx())
+    return render_template("issues.html", **_common_ctx('issues'))
 
 
 @app.route("/my-reports")
+@login_required
 def my_reports_page():
-    return render_template("my_issues.html", **_common_ctx())
+    return render_template("my_issues.html", **_common_ctx('my'))
 
 
 @app.route("/community")
+@login_required
 def community_page():
-    return render_template("community.html", **_common_ctx())
+    return render_template("community.html", **_common_ctx('community'))
 
 
 # ── Govt authority map — consumed by NGO page "Govt Agencies" tab ──────────
@@ -1727,10 +1849,23 @@ def issue_detail(issue_id):
             issue = next((i for i in get_issues() if int(i.get("id") or 0) == issue_id), None)
         if not issue:
             return jsonify({"error": "issue not found"}), 404
+
+        # Work on a copy so we never mutate / bloat the cached object.
+        issue = dict(issue)
         try:
             issue.update(calculate_sla(issue))
         except Exception:
             pass
+
+        # Tell the frontend whether a photo exists (it fetches the bytes from
+        # /issue/<id>/image separately) and strip the heavy base64 payload.
+        issue["has_image"] = bool(
+            issue.get("image_url") or issue.get("image")
+            or issue.get("image_hash") or issue.get("image_key")
+        )
+        issue.pop("image", None)
+        issue.pop("image_hash", None)
+        issue.pop("image_b64", None)
 
         # ── Timeline (4 steps) ──────────────────────────────────────────────
         status       = issue.get("status", "open")
@@ -1963,8 +2098,8 @@ def _ap_compute_opportunities(ngo_tags, ngo_areas, all_issues, commitments):
 
 @app.route('/ngo/dashboard')
 def ngo_dashboard():
-    """Redirects to the external NGO portal."""
-    return redirect(_GOV_PORTAL + '/login', 301)
+    """NGO landing — external portal if configured, else in-app stats."""
+    return _gov_portal_redirect()
 
 
 @app.route('/ngo/commit', methods=['POST'])
@@ -2069,6 +2204,23 @@ def _require_admin() -> bool:
         or (request.get_json(silent=True) or {}).get('admin_token', '')
     ).strip()
     return bool(token) and token == admin_token
+
+
+@app.route('/me/moderation')
+@login_required
+def my_moderation_status():
+    """Self-serve strike / suspension status for the logged-in citizen."""
+    uid = session.get('user') or ''
+    strikes  = ai_engine.get_strikes(uid)
+    ban_info = ai_engine.is_banned(uid)
+    limit    = ai_engine.BAN_THRESHOLD
+    return jsonify({
+        'strikes':      len(strikes),
+        'strike_limit': limit,
+        'banned':       bool(ban_info.get('banned')),
+        'permanent':    bool(ban_info.get('permanent')),
+        'reason':       ban_info.get('reason') if ban_info.get('banned') else None,
+    })
 
 
 @app.route('/admin/strikes/<user_id>')

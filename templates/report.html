@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Report a Civic Issue — AreaPulse{% endblock %}
+{% block body_class %}report{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}">
+{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block content %}
+{% set report_standalone = True %}
+{% include 'partials/report_modal.html' %}
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+{% endblock %}

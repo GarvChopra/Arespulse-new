@@ -256,14 +256,23 @@ class ValidationResult:
     rejection_reason: Optional[str]  = None
     image_hash:       Optional[str]  = None
     checks:           dict           = field(default_factory=dict)
+    # ── moderation context (populated on rejection) ──────────────────────────
+    violation:        Optional[str]  = None   # 'spam' | 'ai_image' | 'duplicate' | …
+    strikes:          int            = 0      # strikes on this account so far
+    strike_limit:     int            = 3      # auto-suspend threshold
+    banned:           bool           = False  # account is now suspended
 
     @classmethod
     def approved_result(cls, image_hash: Optional[str] = None, checks: dict = None) -> ValidationResult:
         return cls(approved=True, image_hash=image_hash, checks=checks or {})
 
     @classmethod
-    def rejected(cls, action: str, reason: str, checks: dict = None) -> ValidationResult:
-        return cls(approved=False, action=action, rejection_reason=reason, checks=checks or {})
+    def rejected(cls, action: str, reason: str, checks: dict = None,
+                 violation: str = None, strikes: int = 0,
+                 strike_limit: int = 3, banned: bool = False) -> ValidationResult:
+        return cls(approved=False, action=action, rejection_reason=reason,
+                   checks=checks or {}, violation=violation, strikes=strikes,
+                   strike_limit=strike_limit, banned=banned)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

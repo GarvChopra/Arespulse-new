@@ -1,0 +1,110 @@
+{# Report Civic Issue modal — Figma node 535-71.
+   context: report_standalone (bool), current_user #}
+<div class="report-scrim" id="reportScrim"{% if not report_standalone %} hidden{% endif %}>
+  <div class="report-modal">
+    <div class="rm-head">
+      <span class="rm-logo">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.686 7-11a7 7 0 1 0-14 0c0 5.314 7 11 7 11Z" fill="#fff"/><circle cx="12" cy="10" r="2.6" fill="#2D9C5E"/></svg>
+      </span>
+      <h1>Report Civic Issue</h1>
+      {% if report_standalone %}
+      <a class="rm-close" href="/map" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </a>
+      {% else %}
+      <button type="button" class="rm-close" id="reportClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      {% endif %}
+    </div>
+
+    <form class="rm-body" id="reportForm" enctype="multipart/form-data">
+      <div class="rm-field">
+        <label class="rm-label" for="rf-desc">Description<span class="req">*</span></label>
+        <textarea id="rf-desc" name="description" placeholder="Describe the issue..." required></textarea>
+      </div>
+
+      <div class="rm-grid">
+        <div class="rm-field">
+          <div class="rm-label-row">
+            <label class="rm-label" for="rf-area">Area<span class="req">*</span></label>
+            <button type="button" class="rm-autodetect" id="rfAuto">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+              Auto-detect
+            </button>
+          </div>
+          <select id="rf-area" name="area" required>
+            <option value="" disabled selected>Select area...</option>
+          </select>
+        </div>
+
+        <div class="rm-field">
+          <label class="rm-label" for="rf-landmark">Landmark</label>
+          <input id="rf-landmark" name="landmark" type="text" placeholder="Near Metro, etc.">
+        </div>
+
+        <div class="rm-field">
+          <label class="rm-label" for="rf-contact">Contact</label>
+          <div class="with-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2 4.2 2 2 0 0 1 4 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7A2 2 0 0 1 22 16.9Z"/></svg>
+            <input id="rf-contact" name="contact" type="text" placeholder="Phone or email">
+          </div>
+        </div>
+
+        <div class="rm-field">
+          <label class="rm-label" for="rf-name">Your Name</label>
+          <div class="with-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+            <input id="rf-name" name="user" type="text" value="{{ current_user or '' }}" placeholder="Your name" readonly>
+          </div>
+        </div>
+      </div>
+
+      <div class="rm-field">
+        <label class="rm-label">Photo (Optional)</label>
+        <label class="rm-drop" id="rfDrop">
+          <span class="rd-main">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.9A6 6 0 0 1 8 4a6.5 6.5 0 0 1 12 1.5A5 5 0 0 1 19 15"/><path d="M12 12v9M8 16l4-4 4 4"/></svg>
+            <span id="rfDropText">Click to upload &ndash; AI will auto-classify</span>
+          </span>
+          <span class="rd-sub">JPG, PNG up to 10MB</span>
+          <input type="file" name="image" accept="image/*" hidden id="rfFile">
+        </label>
+      </div>
+
+      <input type="hidden" name="lat" id="rf-lat">
+      <input type="hidden" name="lng" id="rf-lng">
+      <input type="hidden" name="severity" value="medium">
+
+      <button type="submit" class="rm-submit" id="rfSubmit">
+        Submit Report
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/></svg>
+      </button>
+
+      <button type="button" class="rm-pin" id="rfPin">
+        Click on map to pin location
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+      </button>
+
+      <div class="rm-msg" id="rfMsg" hidden></div>
+    </form>
+  </div>
+</div>
+
+<!-- ── AI moderation result modal (spam / AI image / duplicate / suspension) ── -->
+<div class="mod-scrim" id="modScrim" hidden>
+  <div class="mod-card" id="modCard" role="alertdialog" aria-modal="true" aria-labelledby="modTitle">
+    <div class="mod-ico" id="modIco"></div>
+    <h2 id="modTitle">Report not accepted</h2>
+    <p class="mod-reason" id="modReason"></p>
+
+    <div class="mod-strikes" id="modStrikes" hidden>
+      <div class="mod-strike-dots" id="modStrikeDots"></div>
+      <div class="mod-strike-label" id="modStrikeLabel"></div>
+    </div>
+
+    <div class="mod-note" id="modNote" hidden></div>
+
+    <div class="mod-actions" id="modActions"></div>
+  </div>
+</div>

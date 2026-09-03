@@ -134,16 +134,27 @@ def _merged(dup_id: int, tag: str, distance_m: float, merge_doc_id) -> dict:
 
 
 def _spam_response(verdict: str, reason: str) -> dict:
+    msg = 'Too many reports in a short time. Please wait a moment and try again.'
     return {
         'status':       'spam_filtered',
         'spam_verdict': verdict,
         'spam_reason':  reason,
-        'message':      'Too many reports in a short time. Please wait a moment.',
+        'message':      msg,
+        'error':        msg,          # so the frontend surfaces it directly
+        'violation':    'rate_limit',
     }
 
 
-def _rejected(action: str, reason: str, checks: dict) -> dict:
-    return {'error': reason, 'action': action, 'checks': checks}
+def _rejected(validation: 'ValidationResult') -> dict:
+    return {
+        'error':        validation.rejection_reason,
+        'action':       validation.action,
+        'checks':       validation.checks,
+        'violation':    validation.violation,
+        'strikes':      validation.strikes,
+        'strike_limit': validation.strike_limit,
+        'banned':       validation.banned,
+    }
 
 
 def _db_error(detail: str) -> dict:
@@ -227,12 +238,14 @@ def submit_report(submission: ReportSubmission) -> ReportResult:
     if not validation.approved:
         action = validation.action or 'reject'
         reason = validation.rejection_reason or 'Submission rejected by AI pipeline'
-        print(f'[issue_service] rejected: action={action} reason={reason[:80]}')
+        print(f'[issue_service] rejected: action={action} violation={validation.violation} '
+              f'strikes={validation.strikes}/{validation.strike_limit} '
+              f'banned={validation.banned} reason={reason[:80]}')
         _log_spam(user, description, tag, severity, area, lat, lng,
                   verdict=action, reason=reason[:200], confidence=90)
         return ReportResult(
-            _rejected(action, reason, validation.checks),
-            status_code=403 if action == 'ban' else 400,
+            _rejected(validation),
+            status_code=403 if (action == 'ban' or validation.banned) else 400,
         )
 
     # ── 5. Geographic duplicate ───────────────────────────────────────────────

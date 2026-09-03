@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}About AreaPulse{% endblock %}
+{% block body_class %}about-page{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}">
+{% endblock %}
+
+{% block content %}
+<main>
+
+  <section class="ab-hero">
+    <div class="wrap">
+      <div>
+        <h1>About <span class="g">AreaPulse</span></h1>
+        <p class="tag">Building better cities through transparency, technology, and togetherness.</p>
+        <p class="desc">AreaPulse is a citizen-first platform that connects people, technology, and authorities to identify, report, assign, and resolve civic infrastructure issues in real time.</p>
+        <div class="ab-mini">
+          <div class="m"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span><span><b>Empowering Citizens</b><span>to raise their voice</span></span></div>
+          <div class="m"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M15 9h.01M9 13h.01M15 13h.01"/></svg></span><span><b>Enabling Authorities</b><span>to act with accountability</span></span></div>
+          <div class="m"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 22 12 2l10 20M6 14h12"/></svg></span><span><b>Building Better Cities</b><span>for everyone</span></span></div>
+        </div>
+      </div>
+      <div class="ab-map">
+        <img src="{{ url_for('static', filename='img/map-delhi.png') }}"
+             width="834" height="1204"
+             alt="Delhi districts coloured by civic-issue density">
+      </div>
+    </div>
+  </section>
+
+  <section class="ab-sec"><div class="wrap"><div class="ab-two">
+    <div class="ab-card">
+      <span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>
+      <h3>Our Mission</h3>
+      <p>To create a transparent and efficient ecosystem where every civic issue is visible, tracked, and resolved — making our cities cleaner, safer, and more livable.</p>
+    </div>
+    <div class="ab-card">
+      <span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+      <h3>Our Vision</h3>
+      <p>A future where every citizen is heard, every issue is addressed, and every neighborhood thrives.</p>
+    </div>
+  </div></div></section>
+
+  <section class="ab-sec tint"><div class="wrap">
+    <h2>What We Believe In</h2>
+    <div class="ab-believe">
+      <div class="b"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg></span><h3>Citizen First</h3><p>We put citizens at the heart of everything we build.</p></div>
+      <div class="b"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg></span><h3>Transparency</h3><p>Open processes, real-time updates, and complete accountability.</p></div>
+      <div class="b"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z"/></svg></span><h3>Efficiency</h3><p>Smart technology to make issue resolution faster and smoother.</p></div>
+      <div class="b"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><h3>Collaboration</h3><p>Stronger cities through citizens, authorities, and communities working together.</p></div>
+    </div>
+  </div></section>
+
+  <section class="ab-sec"><div class="wrap">
+    <h2>How AreaPulse Works</h2>
+    <div class="ab-steps">
+      <div class="s"><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><h3>Report</h3><p>Citizens report issues with location, photo, and details.</p></div>
+      <div class="s"><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><h3>Verify</h3><p>Our team verifies and validates the issue on-ground.</p></div>
+      <div class="s"><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M4 9h5"/></svg></span><h3>Assign</h3><p>The issue is assigned to the relevant authority.</p></div>
+      <div class="s"><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></span><h3>Resolve</h3><p>Authorities take action and the issue is resolved.</p></div>
+    </div>
+  </div></section>
+
+  <section class="ab-sec tint"><div class="wrap"><div class="ab-cta">
+    <div class="ci-art">
+      <svg viewBox="0 0 260 120" fill="none" stroke="currentColor" stroke-width="1.6">
+        <path d="M20 118V70c0-6 4-10 10-10s10 4 10 10v48M15 70h30M22 60V44h16v16M26 44V32h8v12M28 32V22h4v10"/>
+        <path d="M60 118V60M70 118V56M80 118V64M65 50h18M74 50V36"/>
+        <rect x="100" y="46" width="34" height="72"/><path d="M106 54h6M118 54h6M106 66h6M118 66h6M106 78h6M118 78h6"/>
+        <path d="M150 118V40c0-8 6-14 14-14s14 6 14 14v78M156 40h16"/>
+        <path d="M195 118V64l12-14 12 14v54M201 74h12M201 90h12"/>
+        <path d="M232 118V72l8-8 8 8v46"/>
+        <path d="M0 118h260"/>
+      </svg>
+    </div>
+    <div>
+      <h2>Stronger Together,<br><span class="g">Better Tomorrow.</span></h2>
+      <p>AreaPulse is more than a platform — it's a movement towards responsible citizenship and better cities.</p>
+    </div>
+    <div class="ci-btns">
+      <a class="p" href="/report">Report an Issue
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+      <a class="s" href="#">Contact Us</a>
+    </div>
+  </div></div></section>
+
+  <section class="wrap"><div class="ab-impact">
+    <div class="ii-head">
+      <h2>Our Impact So Far</h2>
+      <p>Together with citizens and authorities, we're creating measurable change every day.</p>
+    </div>
+    <div class="ii-grid">
+      <div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span><b>12,500+</b><span>Issues Reported</span></span></div>
+      <div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><span><b>9,300+</b><span>Issues Resolved</span></span></div>
+      <div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg><span><b>120+</b><span>Partner Authorities</span></span></div>
+      <div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg><span><b>85,000+</b><span>Active Citizens</span></span></div>
+    </div>
+  </div></section>
+
+</main>
+{% endblock %}

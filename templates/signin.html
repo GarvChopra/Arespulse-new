@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Create Your Account — AreaPulse{% endblock %}
+{% block body_class %}signin{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/signin.css') }}">
+{% endblock %}
+
+{% block header %}
+{% set demo_user = current_user %}
+{% include 'partials/header.html' %}
+{% endblock %}
+
+{% block content %}
+<main class="signin-main">
+  <div class="wrap">
+
+    <section class="si-left">
+      <h1>
+        <span class="d">Your City.</span>
+        <span class="g">Your Voice.</span>
+        <span class="d">Our Action.</span>
+      </h1>
+      <p class="si-lede">Areapulse is an AI-powered civic platform that helps citizens report issues, track real-time resolution progress, and build better, safer municipal spaces together.</p>
+
+      <div class="si-showcase">
+        <img alt="Citizens in a city park"
+             src="{{ url_for('static', filename='img/park.jpg') }}">
+        <div class="sc-body">
+          <span class="sc-ico">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6c0 5.5 3.8 8.7 8 10 4.2-1.3 8-4.5 8-10V5l-8-3Z"/></svg>
+          </span>
+          <div>
+            <h3>Empowering Citizens. Simplifying Governance.</h3>
+            <div class="sc-sub">AI-powered civic coordination for modern urban centers.</div>
+          </div>
+        </div>
+        <div class="sc-stats">
+          <div><div class="sc-num">2.5M+</div><div class="sc-lbl">Reports Resolved</div></div>
+          <div><div class="sc-num">1,500+</div><div class="sc-lbl">Active Municipalities</div></div>
+          <div><div class="sc-num">500+</div><div class="sc-lbl">Govt Partners</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="si-card">
+      <h2>Create Your Account</h2>
+
+      <form class="si-form" method="POST" action="/login">
+        <input type="hidden" name="next" value="{{ next or '' }}">
+        {% if error %}<div class="si-error">{{ error }}</div>{% endif %}
+
+        <div class="si-as">I am signing up as a:</div>
+        <div class="role-grid" data-role-grid>
+          <input type="hidden" name="role" value="citizen">
+          <button type="button" class="role-card selected" data-role="citizen">
+            <span class="role-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>
+            <span class="role-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg></span>
+            <span class="role-name">Citizen</span>
+            <span class="role-desc">Access municipal services, report issues, and vote on town policies.</span>
+          </button>
+          <button type="button" class="role-card" data-role="government">
+            <span class="role-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>
+            <span class="role-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="1"/><path d="M9 7h.01M12 7h.01M15 7h.01M9 11h.01M12 11h.01M15 11h.01M10 21v-3a2 2 0 0 1 4 0v3"/></svg></span>
+            <span class="role-name">Government</span>
+            <span class="role-desc">Coordinate public initiatives and address verified concerns.</span>
+          </button>
+          <button type="button" class="role-card" data-role="ngo">
+            <span class="role-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></svg></span>
+            <span class="role-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg></span>
+            <span class="role-name">NGO</span>
+            <span class="role-desc">Mobilize community drives and track local needs.</span>
+          </button>
+        </div>
+
+        <div class="field">
+          <label for="si-name">Full Name</label>
+          <input id="si-name" name="name" type="text" placeholder="e.g. Eleanor Vance" required>
+        </div>
+        <div class="field">
+          <label for="si-email">Email Address</label>
+          <input id="si-email" name="email" type="email" placeholder="e.g. eleanor@areapulse.org">
+        </div>
+        <div class="field">
+          <label for="si-pw">Password</label>
+          <div class="input-wrap">
+            <input id="si-pw" name="pin" type="password" placeholder="••••••••••••">
+            <button type="button" class="toggle-eye" data-toggle-password aria-label="Show password">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="si-pw2">Confirm Password</label>
+          <div class="input-wrap">
+            <input id="si-pw2" type="password" placeholder="••••••••••••">
+            <button type="button" class="toggle-eye" data-toggle-password aria-label="Show password">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="si-or">Or sign up with</div>
+        <div class="si-oauth">
+          <a class="oauth-btn" href="/auth/google">
+            <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.5 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.9a5 5 0 0 1-2.2 3.3v2.700h3.6c2.1-2 3.2-4.9 3.2-8.1Z"/><path fill="#34A853" d="M12 23c2.9 0 5.4-1 7.2-2.7l-3.6-2.7c-1 .7-2.3 1.1-3.6 1.1-2.8 0-5.1-1.9-6-4.4H2.3v2.8A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M6 12.6c-.2-.7-.4-1.4-.4-2.1s.1-1.5.4-2.1V5.6H2.3a11 11 0 0 0 0 9.8L6 12.6Z"/><path fill="#EA4335" d="M12 5.9c1.6 0 3 .5 4.1 1.6l3.1-3.1A11 11 0 0 0 12 1 11 11 0 0 0 2.3 5.6L6 8.4c.9-2.5 3.2-4.4 6-4.4Z"/></svg>
+            Google
+          </a>
+          <a class="oauth-btn" href="#">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.9c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.9-1.4-.1-2.8.9-3.5.9-.7 0-1.9-.8-3.1-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.1 2.8-2.2.9-1.3 1.2-2.5 1.3-2.6-.1 0-2.5-1-2.6-3.8ZM14.2 5.9c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2-.5 2.7-1.3Z"/></svg>
+            Apple
+          </a>
+        </div>
+
+        <button type="submit" class="si-submit">Create Civic Account</button>
+      </form>
+
+      <div class="si-foot">Already have a trusted account? <a href="/login">Log in</a></div>
+    </section>
+
+  </div>
+</main>
+{% endblock %}
+
+{% block footer %}{% endblock %}

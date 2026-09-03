@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}AreaPulse — Your City. Your Voice. Our Action.{% endblock %}
+{% block body_class %}landing{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+
+{% block content %}
+<main>
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <h1>
+          <span class="d">Your City.</span>
+          <span class="g">Your Voice.</span>
+          <span class="d">Our Action.</span>
+        </h1>
+        <p class="lede">Areapulse is an AI-powered civic platform that helps citizens report issues, track progress, and build better communities together.</p>
+      </div>
+
+      <div class="hero-media">
+        <img class="hero-photo" alt="Citizens in a city park"
+             src="{{ url_for('static', filename='img/park.jpg') }}">
+        <div class="hero-glass">
+          <div class="hg-head">
+            <span class="hg-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <h3>Empowering Citizens. Simplifying Governance.</h3>
+          </div>
+          <p class="hg-sub">AI-powered assistance for a smarter and transparent India.</p>
+          <div class="hg-stats">
+            <div><div class="hg-num">2.5M+</div><div class="hg-lbl">Reports Resolved</div></div>
+            <div><div class="hg-num">1500+</div><div class="hg-lbl">Active Users</div></div>
+            <div><div class="hg-num">500+</div><div class="hg-lbl">Govt Partners</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="portals">
+    <div class="wrap">
+
+      <a class="portal citizen" href="/login">
+        <span class="p-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M4 10h16M5 10 12 4l7 6M6 10v11M18 10v11M10 10v11M14 10v11"/></svg>
+        </span>
+        <h3>Citizen Portal</h3>
+        <p>Access essential government services, track your applications, and engage with your local community in one secure place.</p>
+        <span class="link-arrow">Access Portal
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </a>
+
+      <a class="portal report" href="/report">
+        <span class="p-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.7 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+        </span>
+        <h3>Report an Issue</h3>
+        <p>Report civic issues in your area with photos and location.</p>
+        <span class="link-arrow">Report Now
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </a>
+
+      <a class="portal ngo" href="/login">
+        <span class="p-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+        </span>
+        <h3>NGO &amp; Government Portal</h3>
+        <p>Access a unified portal for NGOs and government organizations to collaborate and manage civic initiatives in one place.</p>
+        <span class="link-arrow">Access Portal
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </a>
+
+    </div>
+  </section>
+
+</main>
+{% endblock %}

@@ -1255,15 +1255,24 @@ def find_nearby_duplicate(lat, lng, tag, within_meters=50, within_days=7):
             candidates = list(_state['issues'])
 
     elif _state['mode'] == 'firebase':
+        # A compound (tag == …) + (timestamp >= …) query needs a Firestore
+        # composite index that may not exist. Use a single-field range query
+        # (always indexed) and filter tag/distance in Python — the recent-window
+        # result set is small.
         try:
             docs = _state['fs_db'].collection('issues') \
-                .where('tag', '==', tag) \
                 .where('timestamp', '>=', cutoff_ts) \
                 .stream()
             for d in docs:
                 candidates.append(d.to_dict())
-        except Exception:
-            candidates = list(_state['issues'])
+        except Exception as exc:
+            print(f'[find_nearby_duplicate] firebase query failed ({exc!r}); '
+                  f'falling back to full scan')
+            try:
+                candidates = [d.to_dict() for d in
+                              _state['fs_db'].collection('issues').stream()]
+            except Exception:
+                candidates = list(_state['issues'])
     else:
         candidates = list(_state['issues'])
 

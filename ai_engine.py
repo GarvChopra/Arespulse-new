@@ -832,10 +832,14 @@ def is_coordinate_spam(
             continue
         if dist <= radius_m:
             nearby.append(r)
-            if same_user_id and str(r.get('user_id','')) == str(same_user_id):
+            _is_same_user = bool(same_user_id) and str(r.get('user_id', '')) == str(same_user_id)
+            if _is_same_user:
                 same_user.append(r)
-            if new_category and (r.get('tag','') == new_category
-                                  or r.get('category','') == new_category):
+            # "same category" only counts the CURRENT user's reports — two
+            # different citizens reporting one real pothole is not spam, it is
+            # corroboration (and is handled by the geo-duplicate merge).
+            if _is_same_user and new_category and (
+                    r.get('tag', '') == new_category or r.get('category', '') == new_category):
                 same_cat.append(r)
 
     # Same user + same category nearby
@@ -1593,18 +1597,20 @@ def validate_submission(
     ban = is_banned(user_id)
     if ban['banned']:
         return _reject(f"Account suspended: {ban.get('reason','policy violation')}",
-                       'reject', checks, img_hash)
+                       'reject', checks, img_hash, violation='suspended',
+                       strike_info={'strikes': 3, 'banned': True})
 
     # ── Check 1: Text spam ────────────────────────────────────────────────────
     if description:
         sp = classify_spam(description)
         checks['spam_text'] = sp
         if sp['verdict'] in ('spam', 'abuse'):
-            record_strike(user_id, f"spam_text:{sp['verdict']}")
+            sk = record_strike(user_id, f"spam_text:{sp['verdict']}")
             return _reject(f"Report classified as {sp['verdict']} — {sp['reason']}",
-                           'reject', checks, img_hash)
+                           'reject', checks, img_hash, violation='spam', strike_info=sk)
         if sp['verdict'] == 'test':
-            return _reject('Test submission ignored', 'reject', checks, img_hash)
+            return _reject('Test submission ignored', 'reject', checks, img_hash,
+                           violation='spam')
 
     # ── Check 2: Coordinate spam ──────────────────────────────────────────────
     if lat is not None and lng is not None and recent_reports:
@@ -1612,21 +1618,40 @@ def validate_submission(
                                 same_user_id=user_id, new_category=tag)
         checks['coord_spam'] = cs
         if cs['is_spam']:
-            record_strike(user_id, 'coord_spam')
-            return _reject(cs['reason'], 'reject', checks, img_hash)
+            sk = record_strike(user_id, 'coord_spam')
+            return _reject(cs['reason'], 'reject', checks, img_hash,
+                           violation='coord_spam', strike_info=sk)
 
-    # ── Check 3: AI-generated image (permanent ban on detect) ─────────────────
-    # Block threshold: 78% from Groq/HF, or definitive EXIF signal.
-    # We deliberately do NOT block on missing EXIF — WhatsApp/Telegram strip it.
+    # ── Check 3: AI-generated image ──────────────────────────────────────────
+    # Block threshold: 78% confidence. We deliberately do NOT block on missing
+    # EXIF — WhatsApp/Telegram strip it from real photos.
+    #
+    # Only a *definitive metadata* signal (an AI tool name in EXIF, or a C2PA
+    # provenance marker) triggers a permanent ban — that is unforgeable proof.
+    # Heuristic signals (ELA texture, vision model, ML classifier) can
+    # false-positive on compressed / low-detail real photos, so they only
+    # cost a strike and reject the submission (recoverable).
+    _METADATA_METHODS = ('exif', 'c2pa-chunk', 'c2pa-marker')
     if image_b64:
         ai = detect_ai_image(image_b64, mime, filename=filename)
         checks['ai_image'] = ai
         if ai.get('is_ai_generated') and ai.get('confidence', 0) >= 78:
-            ban_user(user_id, 'Submitted AI-generated image', permanent=True)
+            method = str(ai.get('method', 'unknown'))
+            if method in _METADATA_METHODS:
+                ban_user(user_id, f'AI-generated image (metadata: {method})', permanent=True)
+                return _reject(
+                    "This image's metadata shows it was created by an AI image "
+                    "generator. Submitting fabricated evidence is a serious "
+                    "violation — your account has been permanently suspended.",
+                    'ban', checks, img_hash, violation='ai_image',
+                    strike_info={'strikes': 3, 'banned': True},
+                )
+            sk = record_strike(user_id, f'ai_image:{method}')
             return _reject(
-                f"AI-generated image detected (confidence {ai['confidence']}%, "
-                f"method: {ai.get('method','unknown')}) — account permanently suspended.",
-                'ban', checks, img_hash,
+                f"This photo looks AI-generated or heavily edited (confidence "
+                f"{ai['confidence']}%). Please upload an unedited photo you took "
+                f"yourself of the actual issue.",
+                'reject', checks, img_hash, violation='ai_image', strike_info=sk,
             )
 
     # ── Check 4: Duplicate image ──────────────────────────────────────────────
@@ -1636,11 +1661,11 @@ def validate_submission(
             dup = is_duplicate_image(img_hash, stored_hashes)
             checks['duplicate_img'] = dup
             if dup['is_duplicate']:
-                record_strike(user_id, 'duplicate_image')
+                sk = record_strike(user_id, 'duplicate_image')
                 return _reject(
-                    f"Duplicate image detected (similarity {dup.get('distance','?')} Hamming). "
-                    f"This issue may already be reported — please upvote the existing report.",
-                    'reject', checks, img_hash,
+                    "This photo has already been submitted for another report. "
+                    "If it's the same issue, please upvote the existing report instead.",
+                    'reject', checks, img_hash, violation='duplicate', strike_info=sk,
                 )
 
     # ── Check 5: False report (vision AI civic-issue gate) ────────────────────
@@ -1660,9 +1685,10 @@ def validate_submission(
                 'cross_modal_flagged': True,
             }
         if not vision.get('is_civic_issue', True):
-            record_strike(user_id, 'false_report')
+            sk = record_strike(user_id, 'false_report')
             reason = vision.get('false_report_reason') or 'Image does not appear to show a real civic issue'
-            return _reject(reason, 'reject', checks, img_hash)
+            return _reject(reason, 'reject', checks, img_hash,
+                           violation='false_report', strike_info=sk)
         image_tag_from_vision = (vision.get('category') or vision.get('tag') or '').lower().strip() or None
 
     # ── Check 6: Cross-modal consistency ─────────────────────────────────────
@@ -1677,13 +1703,13 @@ def validate_submission(
         checks['cross_modal'] = cm
 
         if not cm['approved']:
-            record_strike(user_id, 'cross_modal_mismatch')
+            sk = record_strike(user_id, 'cross_modal_mismatch')
             return _reject(
                 f"Your description does not match the uploaded image. "
                 f"The image appears to show a '{image_tag_from_vision}' issue, "
                 f"but your description suggests '{tag}'. "
                 f"Please update your description to match the photo and resubmit.",
-                'flag', checks, img_hash,
+                'flag', checks, img_hash, violation='mismatch', strike_info=sk,
             )
 
         if cm.get('result') == 'context_added':
@@ -1703,7 +1729,11 @@ def validate_submission(
 
 
 def _reject(reason: str, action: str, checks: dict, img_hash,
-            cross_modal_flagged: bool = False) -> dict:
+            cross_modal_flagged: bool = False,
+            violation: str = None, strike_info: dict = None) -> dict:
+    si = strike_info or {}
+    strikes = int(si.get('strikes', 0) or 0)
+    banned  = bool(si.get('banned')) or action == 'ban'
     return {
         'approved':            False,
         'rejection_reason':    reason,
@@ -1711,6 +1741,10 @@ def _reject(reason: str, action: str, checks: dict, img_hash,
         'checks':              checks,
         'image_hash':          img_hash,
         'cross_modal_flagged': cross_modal_flagged,
+        'violation':           violation,
+        'strikes':             strikes,
+        'strike_limit':        3,
+        'banned':              banned,
     }
 
 
@@ -1773,8 +1807,75 @@ def _extract_json(text: str) -> Optional[dict]:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-#  Q & A  (unchanged from v3)
+#  Q & A
 # ═════════════════════════════════════════════════════════════════════════════
+
+# A reasoning model (qwen3.x) sometimes narrates its thought process into
+# the visible answer. This matches ONLY an explicit "thinking" preamble at
+# the very start of the text — it is deliberately conservative so it never
+# eats real letter/answer content.
+_REASONING_PREAMBLE_RE = re.compile(
+    r"^\s*(?:here'?s\s+(?:a|my)\s+thinking\s+process|"
+    r"here'?s\s+my\s+(?:thinking|reasoning|thought\s+process)|"
+    r"let me think(?:\s+through)?[^\n]*|"
+    r"okay,?\s+let'?s\s+break\s+this\s+down|"
+    r"<thinking>)"
+    r".*?"
+    r"(?:\n\s*\n|</thinking>|(?:final\s+answer|answer)\s*[:\-—])",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _strip_reasoning(text: str) -> str:
+    """
+    Remove chain-of-thought a reasoning model leaked into its answer.
+
+    Conservative: strips <think>/<thinking> blocks always, and an explicit
+    'Here's my thinking process… ' preamble only when it clearly precedes
+    the real content (blank line / </thinking> / 'Answer:'). Never uses a
+    "last paragraph" guess — that mangled real complaint letters.
+    """
+    if not text:
+        return ''
+    text = re.sub(r'<think(?:ing)?>.*?</think(?:ing)?>', '', text, flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r'</?think(?:ing)?>', '', text, flags=re.IGNORECASE).strip()
+    stripped = _REASONING_PREAMBLE_RE.sub('', text, count=1).strip()
+    return stripped or text
+
+
+def _groq_prose(messages, max_tokens: int, temperature: float = 0.3) -> str:
+    """
+    Get a clean prose response from the (reasoning) Groq model.
+
+    qwen3.x narrates its chain-of-thought into visible content unless
+    reasoning_format='hidden' is set — and the hidden trace still burns
+    max_tokens, so the budget must be generous (~8-10x the wanted length)
+    or the visible answer comes back empty. Returns '' on failure; the
+    caller decides the fallback (template / error) — never a plain call,
+    which would leak the reasoning.
+    """
+    try:
+        resp = _client.chat.completions.create(
+            model=_MODEL, messages=messages, max_tokens=max_tokens,
+            temperature=temperature, reasoning_format='hidden',
+        )
+        return _strip_reasoning((resp.choices[0].message.content or '').strip())
+    except Exception as e:
+        msg = str(e).lower()
+        if any(x in msg for x in ('reasoning_format', 'unrecognized', 'unsupported',
+                                  'unknown parameter', 'unexpected keyword')):
+            # SDK/model doesn't know the kwarg — one plain attempt, then strip hard.
+            try:
+                resp = _client.chat.completions.create(
+                    model=_MODEL, messages=messages,
+                    max_tokens=max_tokens, temperature=temperature,
+                )
+                return _strip_reasoning((resp.choices[0].message.content or '').strip())
+            except Exception:
+                return ''
+        print(f'[ai_engine] _groq_prose failed: {e}')
+        return ''
+
 
 def ask_question(question: str, context_issues=None) -> dict:
     if not _client:
@@ -1786,24 +1887,23 @@ def ask_question(question: str, context_issues=None) -> dict:
         for i in context_issues[:15]:
             context += f"- [{i.get('tag','?')}/{i.get('severity','?')}] {i.get('area','?')}: {i.get('description','')[:80]}\n"
 
-    try:
-        resp = _client.chat.completions.create(
-            model=_MODEL,
-            messages=[
-                {'role': 'system', 'content': (
-                    'You are AreaPulse, an AI civic-data assistant for Delhi. '
-                    'Answer concisely (2-4 sentences). Cite specific areas/issues from context when relevant.'
-                )},
-                {'role': 'user', 'content': question[:800] + context},
-            ],
-            max_tokens=300, temperature=0.3,
-        )
-        return {
-            'answer': resp.choices[0].message.content.strip(),
-            'source': 'groq-llama4-scout',
-        }
-    except Exception as e:
-        return {'error': f'{type(e).__name__}: {e}', '_status': 'server_error'}
+    messages = [
+        {'role': 'system', 'content': (
+            'You are AreaPulse, an AI civic-data assistant for Delhi. '
+            'Answer concisely in 2-4 plain sentences. Cite specific areas/issues from '
+            'context when relevant. Do NOT show your reasoning, do NOT think step by '
+            'step out loud, do NOT use headings or bullet points — reply with the '
+            'answer only.'
+        )},
+        {'role': 'user', 'content': question[:800] + context},
+    ]
+
+    # Budget must be generous: qwen's hidden reasoning burns tokens first and
+    # a mid-reasoning cutoff leaks the trace into `content`.
+    answer = _groq_prose(messages, max_tokens=2400, temperature=0.3)
+    if answer:
+        return {'answer': answer, 'source': 'groq'}
+    return {'error': 'AI returned no answer', '_status': 'server_error'}
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -1844,38 +1944,194 @@ def generate_insights(issues: list) -> dict:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-#  DRAFT COMPLAINT  (unchanged from v3)
+#  RESPONSIBLE AUTHORITY MAP  (Delhi civic bodies, keyed by issue tag)
+# ═════════════════════════════════════════════════════════════════════════════
+#  Static routing table — which government department owns which issue type.
+#  Contact details are the public grievance / control-room lines for each
+#  body. Used by the issue-detail modal, the AI complaint drafter, and the
+#  /api/authority + /gov/all endpoints.
+
+_AUTHORITY_MAP = {
+    'pothole': {
+        'name': 'Public Works Department (PWD), GNCTD',
+        'department': 'Roads & Maintenance Division',
+        'focus': 'Roads, potholes, footpaths, flyovers',
+        'email': 'complaints-pwd@delhi.gov.in', 'phone': '1800-110-093',
+    },
+    'garbage': {
+        'name': 'Municipal Corporation of Delhi (MCD)',
+        'department': 'Department of Environment Management Services',
+        'focus': 'Solid waste, garbage collection, sanitation',
+        'email': 'dems@mcd.nic.in', 'phone': '1533',
+    },
+    'water': {
+        'name': 'Delhi Jal Board (DJB)',
+        'department': 'Water Supply & Sewerage',
+        'focus': 'Water supply, leakage, contamination, billing',
+        'email': 'grievance@djb.gov.in', 'phone': '1916',
+    },
+    'sewage': {
+        'name': 'Delhi Jal Board (DJB)',
+        'department': 'Sewerage Maintenance',
+        'focus': 'Sewer overflow, blocked drains, manholes',
+        'email': 'grievance@djb.gov.in', 'phone': '1916',
+    },
+    'drainage': {
+        'name': 'Irrigation & Flood Control Department, GNCTD',
+        'department': 'Storm Water Drainage',
+        'focus': 'Storm-water drains, waterlogging',
+        'email': 'ifc-delhi@nic.in', 'phone': '011-23890151',
+    },
+    'streetlight': {
+        'name': 'Municipal Corporation of Delhi (MCD)',
+        'department': 'Electrical / Street Lighting Wing',
+        'focus': 'Street lights, dark spots, faulty poles',
+        'email': 'streetlight@mcd.nic.in', 'phone': '1533',
+    },
+    'electricity': {
+        'name': 'BSES / Tata Power-DDL',
+        'department': 'Distribution & Fault Repair',
+        'focus': 'Power cuts, hanging wires, transformer faults',
+        'email': 'customercare@bsesdelhi.com', 'phone': '19123',
+    },
+    'traffic': {
+        'name': 'Delhi Traffic Police',
+        'department': 'Traffic Management',
+        'focus': 'Signal faults, illegal parking, congestion',
+        'email': 'dcptraffichqrs@delhipolice.gov.in', 'phone': '1095',
+    },
+    'noise': {
+        'name': 'Delhi Pollution Control Committee (DPCC)',
+        'department': 'Noise Pollution Cell',
+        'focus': 'Noise pollution, loudspeakers, construction noise',
+        'email': 'complaint.dpcc@gov.in', 'phone': '011-23392956',
+    },
+    'tree': {
+        'name': 'Forest Department, GNCTD',
+        'department': 'Tree Authority',
+        'focus': 'Fallen/dangerous trees, illegal felling, pruning',
+        'email': 'treeauthority.delhi@gov.in', 'phone': '011-23379313',
+    },
+    'park': {
+        'name': 'Municipal Corporation of Delhi (MCD)',
+        'department': 'Horticulture Department',
+        'focus': 'Park upkeep, greenery, playground maintenance',
+        'email': 'horticulture@mcd.nic.in', 'phone': '1533',
+    },
+    'footpath': {
+        'name': 'Public Works Department (PWD), GNCTD',
+        'department': 'Roads & Maintenance Division',
+        'focus': 'Footpaths, kerbs, pedestrian infrastructure',
+        'email': 'complaints-pwd@delhi.gov.in', 'phone': '1800-110-093',
+    },
+    'other': {
+        'name': 'Municipal Corporation of Delhi (MCD)',
+        'department': 'Central Grievance Cell',
+        'focus': 'General civic grievances',
+        'email': 'grievance@mcd.nic.in', 'phone': '1533',
+    },
+}
+
+# tag synonyms → canonical key
+_AUTHORITY_ALIASES = {
+    'street light': 'streetlight', 'street_light': 'streetlight', 'lighting': 'streetlight',
+    'garbage_dump': 'garbage', 'waste': 'garbage', 'trash': 'garbage', 'sanitation': 'garbage',
+    'water_leak': 'water', 'water_supply': 'water',
+    'drain': 'drainage', 'drains': 'drainage', 'waterlogging': 'drainage',
+    'power': 'electricity', 'electric': 'electricity',
+    'road': 'pothole', 'roads': 'pothole',
+    'trees': 'tree',
+}
+
+
+def get_authority(tag: str) -> dict:
+    """Return the responsible government authority for an issue tag.
+
+    Always returns a dict (never None) — falls back to the MCD central
+    grievance cell for unknown tags.
+    """
+    key = (tag or 'other').strip().lower().replace('-', '_')
+    key = _AUTHORITY_ALIASES.get(key, key)
+    return dict(_AUTHORITY_MAP.get(key, _AUTHORITY_MAP['other']))
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+#  DRAFT COMPLAINT
 # ═════════════════════════════════════════════════════════════════════════════
 
-def draft_complaint(issue: dict) -> dict:
-    if not _client:
-        return {'error': 'AI not configured', '_status': 'not_configured'}
+def _template_complaint(issue: dict, citizen_name: str, authority: dict) -> str:
+    tag  = (issue.get('tag') or 'civic').replace('_', ' ')
+    area = issue.get('area') or 'Delhi'
+    land = issue.get('landmark')
+    loc  = f'{area}' + (f', near {land}' if land else '')
+    sev  = (issue.get('severity') or 'medium').lower()
+    desc = (issue.get('description') or '').strip() or f'a {tag} problem'
+    return (
+        f"To,\nThe Grievance Officer\n{authority.get('name', 'Local Authority')}\n"
+        f"{authority.get('department', '')}\n\n"
+        f"Subject: Complaint regarding {tag} issue at {loc}\n\n"
+        f"Respected Sir/Madam,\n\n"
+        f"I wish to bring to your attention {desc.lower()} at {loc}. "
+        f"The severity of this issue is {sev} and it is causing inconvenience and "
+        f"safety concerns to residents and commuters in the area.\n\n"
+        f"I request you to kindly arrange for an inspection and take corrective "
+        f"action at the earliest. An update on the action taken would be appreciated.\n\n"
+        f"Thanking you,\n{citizen_name}\n(Reported via AreaPulse)"
+    )
 
-    desc = issue.get('description', '')
-    tag  = issue.get('tag', 'other')
-    area = issue.get('area', 'Delhi')
-    sev  = issue.get('severity', 'medium')
 
-    try:
-        resp = _client.chat.completions.create(
-            model=_MODEL,
-            messages=[
-                {'role': 'system', 'content': (
-                    'You are a civic complaint writing assistant for Delhi citizens. '
-                    'Write a formal but concise complaint letter to the relevant authority. '
-                    'Include: issue type, location, severity, citizen expectation, and a polite tone. '
-                    'Max 150 words. Do NOT add placeholders — write directly.'
-                )},
-                {'role': 'user', 'content': (
-                    f'Issue: {tag} | Area: {area} | Severity: {sev}\n'
-                    f'Description: {desc[:300]}'
-                )},
-            ],
-            max_tokens=300, temperature=0.4,
-        )
-        return {
-            'complaint': resp.choices[0].message.content.strip(),
-            'source': 'groq-llama4-scout',
-        }
-    except Exception as e:
-        return {'error': f'{type(e).__name__}: {e}', '_status': 'server_error'}
+def draft_complaint(issue: dict, citizen_name: str = 'Concerned Citizen',
+                    language: str = 'english') -> dict:
+    """Generate a formal complaint letter for an issue.
+
+    Returns: {subject, body_text, body_html, authority, source, complaint}
+    Falls back to a deterministic template if the LLM is unavailable.
+    """
+    tag       = issue.get('tag', 'other')
+    area      = issue.get('area', 'Delhi')
+    sev       = issue.get('severity', 'medium')
+    desc      = issue.get('description', '')
+    authority = get_authority(tag)
+    subject   = f"Complaint: {str(tag).replace('_', ' ').title()} issue at {area}"
+
+    body_text = None
+    source    = 'template'
+
+    if _client:
+        lang_line = '' if language.lower().startswith('eng') else \
+            f' Write the letter in {language}.'
+        _msgs = [
+            {'role': 'system', 'content': (
+                'You are a civic complaint-writing assistant for Delhi citizens. '
+                'Write a formal, concise complaint letter to the relevant authority. '
+                'Include: issue type, location, severity, the citizen expectation, and a '
+                'polite tone. Max 160 words. Do NOT use placeholders like [Name] or '
+                '[Address] — the citizen name is given, use it. Output the letter text '
+                'only — no thinking, no preamble, no notes.' + lang_line
+            )},
+            {'role': 'user', 'content': (
+                f'Authority: {authority["name"]} ({authority.get("department","")})\n'
+                f'Citizen name: {citizen_name}\n'
+                f'Issue: {tag} | Area: {area} | Severity: {sev}\n'
+                f'Description: {desc[:300]}'
+            )},
+        ]
+        txt = _groq_prose(_msgs, max_tokens=3000, temperature=0.4)
+        if txt:
+            body_text = txt
+            source = 'groq'
+
+    if not body_text:
+        body_text = _template_complaint(issue, citizen_name, authority)
+
+    body_html = '<p>' + body_text.replace('&', '&amp;').replace('<', '&lt;') \
+        .replace('\n\n', '</p><p>').replace('\n', '<br>') + '</p>'
+
+    return {
+        'subject':   subject,
+        'body_text': body_text,
+        'body_html': body_html,
+        'authority': authority,
+        'source':    source,
+        'complaint': body_text,   # backward-compat with older callers
+    }

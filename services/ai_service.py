@@ -70,9 +70,13 @@ def validate_report(
             checks     = raw.get('checks', {}),
         )
     return ValidationResult.rejected(
-        action = raw.get('action', 'reject'),
-        reason = raw.get('rejection_reason', 'Submission rejected by AI pipeline'),
-        checks = raw.get('checks', {}),
+        action       = raw.get('action', 'reject'),
+        reason       = raw.get('rejection_reason', 'Submission rejected by AI pipeline'),
+        checks       = raw.get('checks', {}),
+        violation    = raw.get('violation'),
+        strikes      = int(raw.get('strikes', 0) or 0),
+        strike_limit = int(raw.get('strike_limit', 3) or 3),
+        banned       = bool(raw.get('banned')),
     )
 
 

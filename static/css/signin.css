@@ -1,0 +1,101 @@
+/* Sign In / Create Account — Figma node 769-74 */
+
+body.signin{ background:var(--page-slate); }
+.signin .site-header{ position:relative; background:transparent; border-bottom:none; }
+
+.signin-main{ padding:clamp(20px, 3vh, 40px) 0 clamp(36px, 5vh, 60px); }
+.signin-main .wrap{
+  max-width:1320px;
+  display:grid; grid-template-columns:1fr 1.05fr; gap:clamp(32px, 4vw, 56px);
+  align-items:start;
+}
+
+/* ---------- left ---------- */
+.si-left h1{
+  font-family:var(--font-display); font-weight:700;
+  font-size:clamp(38px, 3.4vw, 54px); line-height:1.1; letter-spacing:-.02em; color:var(--ink);
+}
+.si-left h1 .g{ color:var(--green); display:block; }
+.si-left h1 .d{ display:block; }
+.si-left .si-lede{
+  margin:24px 0 34px; max-width:520px;
+  font-size:17px; line-height:1.6; color:var(--slate-500);
+}
+.si-showcase{
+  background:#fff; border:1px solid var(--line); border-radius:18px;
+  overflow:hidden; box-shadow:var(--shadow-card); max-width:560px;
+}
+.si-showcase img{ width:100%; height:300px; object-fit:cover; display:block; }
+.si-showcase .sc-body{ padding:22px 24px; display:flex; gap:16px; align-items:flex-start; }
+.si-showcase .sc-ico{
+  width:44px; height:44px; border-radius:12px; flex-shrink:0;
+  background:var(--green-50); color:var(--green);
+  display:flex; align-items:center; justify-content:center;
+}
+.si-showcase .sc-ico svg{ width:22px; height:22px; }
+.si-showcase h3{ font-family:var(--font-display); font-weight:600; font-size:17px; color:var(--ink); }
+.si-showcase .sc-sub{ font-size:14px; color:var(--slate-500); margin-top:3px; }
+.si-showcase .sc-stats{
+  display:grid; grid-template-columns:repeat(3,1fr);
+  border-top:1px solid var(--line);
+}
+.si-showcase .sc-stats div{ text-align:center; padding:18px 8px; position:relative; }
+.si-showcase .sc-stats div + div::before{ content:""; position:absolute; left:0; top:14px; bottom:14px; width:1px; background:var(--line); }
+.si-showcase .sc-num{ font-family:var(--font-display); font-weight:700; font-size:22px; color:var(--green); }
+.si-showcase .sc-lbl{ font-size:12px; color:var(--slate-500); margin-top:2px; }
+
+/* ---------- right card ---------- */
+.si-card{
+  background:#fff; border:1px solid var(--line); border-radius:22px;
+  padding:clamp(26px, 2.4vw, 40px) clamp(24px, 2.6vw, 42px);
+  box-shadow:0 20px 50px -20px rgba(16,24,40,.15);
+}
+.si-card h2{
+  font-family:var(--font-display); font-weight:700;
+  font-size:clamp(28px, 2.6vw, 36px); color:var(--ink-navy); letter-spacing:-.01em; margin-bottom:16px;
+}
+.si-card .si-as{ font-size:15px; font-weight:600; color:var(--slate-600); margin-bottom:12px; }
+
+.si-card .role-grid{ grid-template-columns:repeat(3,1fr); align-items:start; }
+.si-card .role-card{ min-height:0; }
+.si-card .role-card.selected{ align-self:stretch; }
+
+.si-form .field{ margin-bottom:15px; }
+.si-form .field label{ font-size:14px; color:var(--slate-600); margin-bottom:7px; }
+.si-form .field input{ padding:13px 16px; font-size:15px; border-radius:11px; }
+
+.si-or{ text-align:center; font-size:12.5px; font-weight:600; letter-spacing:.06em;
+  color:var(--slate-400); text-transform:uppercase; margin:18px 0 14px; }
+
+.si-oauth{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+.si-oauth .oauth-btn{ padding:12px; font-size:14.5px; }
+
+.si-submit{
+  width:100%; background:var(--green); color:#fff;
+  font-weight:700; font-size:15.5px; padding:15px; border-radius:11px;
+  box-shadow:0 12px 24px -8px rgba(45,156,94,.5);
+}
+.si-submit:hover{ background:#268a52; }
+
+.si-foot{
+  margin-top:22px; padding-top:22px; border-top:1px solid var(--line);
+  text-align:center; font-size:15px; color:var(--slate-600);
+}
+.si-foot a{ color:var(--green); font-weight:700; text-decoration:underline; }
+
+.si-error{
+  background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C;
+  border-radius:10px; padding:12px 14px; font-size:14px; margin-bottom:18px;
+}
+
+@media (max-width:1000px){
+  .signin-main .wrap{ grid-template-columns:1fr; gap:40px; }
+  .si-left h1{ font-size:44px; }
+  .si-showcase{ max-width:none; }
+}
+@media (max-width:560px){
+  .si-card{ padding:28px 20px; border-radius:18px; }
+  .si-card h2{ font-size:30px; }
+  .si-card .role-grid{ grid-template-columns:1fr; }
+  .si-oauth{ grid-template-columns:1fr; }
+}

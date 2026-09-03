@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Live Issue Map — AreaPulse{% endblock %}
+{% block body_class %}mapview{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}">
+{% endblock %}
+
+{% block header %}
+{% set demo_user = current_user %}
+{% include 'partials/header.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="map-shell">
+
+  <!-- ============ LEFT SIDEBAR ============ -->
+  <aside class="map-col">
+    <div class="sb">
+      <div class="sb-head">
+        <span class="sb-region">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s7-5.686 7-11a7 7 0 1 0-14 0c0 5.314 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4" fill="#fff"/></svg>
+          All India
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+        <span class="sb-count" id="sbTotal">0</span>
+      </div>
+
+      <div class="sb-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="sbSearch" placeholder="Search issues...">
+      </div>
+
+      <div class="sb-cats-label">CATEGORIES</div>
+      <div class="sb-cats" id="sbCats">
+        <button class="cat active" data-tag="">
+          <span class="cat-ico ci-all"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+          <span class="cat-name">All Categories</span>
+          <span class="cat-count" data-count="">0</span>
+        </button>
+        <button class="cat" data-tag="pothole">
+          <span class="cat-ico ci-pothole"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.7 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+          <span class="cat-name">Potholes</span><span class="cat-count" data-count="pothole">0</span>
+        </button>
+        <button class="cat" data-tag="water">
+          <span class="cat-ico ci-water"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <span class="cat-name">Water</span><span class="cat-count" data-count="water">0</span>
+        </button>
+        <button class="cat" data-tag="garbage">
+          <span class="cat-ico ci-garbage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14M10 11v6M14 11v6"/></svg></span>
+          <span class="cat-name">Garbage</span><span class="cat-count" data-count="garbage">0</span>
+        </button>
+        <button class="cat" data-tag="streetlight">
+          <span class="cat-ico ci-street"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a6 6 0 0 0-4 10c1 1 1.5 1.5 1.5 3h5c0-1.5.5-2 1.5-3A6 6 0 0 0 12 2Z"/></svg></span>
+          <span class="cat-name">Street Lights</span><span class="cat-count" data-count="streetlight">0</span>
+        </button>
+        <button class="cat" data-tag="sewage">
+          <span class="cat-ico ci-drain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h.01M12 7h.01M15 7h.01M9 11h.01M12 11h.01M15 11h.01M9 15h6"/></svg></span>
+          <span class="cat-name">Drains</span><span class="cat-count" data-count="sewage">0</span>
+        </button>
+        <button class="cat" data-tag="park">
+          <span class="cat-ico ci-park"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></span>
+          <span class="cat-name">Parks</span><span class="cat-count" data-count="park">0</span>
+        </button>
+        <button class="cat" data-tag="footpath">
+          <span class="cat-ico ci-foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 17 5-5-5-5M13 17l5-5-5-5"/></svg></span>
+          <span class="cat-name">Footpath</span><span class="cat-count" data-count="footpath">0</span>
+        </button>
+        <button class="cat" data-tag="tree">
+          <span class="cat-ico ci-tree"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 2.5 5 5 .7-3.7 3.5 1 5-4.8-2.6L7.2 19l1-5L4.5 10.5l5-.8L12 2Z"/></svg></span>
+          <span class="cat-name">Trees</span><span class="cat-count" data-count="tree">0</span>
+        </button>
+      </div>
+
+      <div class="sb-skyline" aria-hidden="true"></div>
+    </div>
+  </aside>
+
+  <!-- ============ CENTER MAP ============ -->
+  <section class="map-col map-center">
+    <div class="map-canvas">
+      <div id="leafletMap"></div>
+
+      <button class="map-style-btn" id="mapStyleBtn">
+        <svg class="msb-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        Map Style
+        <svg class="msb-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="map-style-pop" id="mapStylePop" hidden>
+        <div class="msp-head">
+          <svg class="msp-ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <div><h3>Map Style</h3><p>Change the map theme</p></div>
+          <svg class="msp-x" id="mapStyleClose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </div>
+        <div class="map-style-grid" id="mapStyleGrid">
+          <button data-style="satellite" class="on"><span class="msg-thumb" style="background:linear-gradient(135deg,#7d8b6a,#5f6e4e)"><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="m20 6-11 11-5-5"/></svg></span></span><span class="msg-lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/></svg>Satellite</span></button>
+          <button data-style="street"><span class="msg-thumb" style="background:linear-gradient(135deg,#eef0e8,#dfe3d6)"><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="m20 6-11 11-5-5"/></svg></span></span><span class="msg-lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15M15 6v15"/></svg>Street</span></button>
+          <button data-style="terrain"><span class="msg-thumb" style="background:linear-gradient(135deg,#e6e9df,#d0d8c4)"><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="m20 6-11 11-5-5"/></svg></span></span><span class="msg-lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 20 6-12 4 7 3-4 5 9z"/></svg>Terrain</span></button>
+          <button data-style="dark"><span class="msg-thumb" style="background:linear-gradient(135deg,#1e2340,#2a1e4a)"><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="m20 6-11 11-5-5"/></svg></span></span><span class="msg-lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>Dark</span></button>
+          <button data-style="traffic"><span class="msg-thumb" style="background:linear-gradient(135deg,#f2d98a,#e88a5a)"><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="m20 6-11 11-5-5"/></svg></span></span><span class="msg-lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17H3v-5l2-5h10l2 5v5h-2M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M5 17h10"/></svg>Traffic</span></button>
+          <button data-style="grayscale"><span class="msg-thumb" style="background:linear-gradient(135deg,#dcdcdc,#bcbcbc)"><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="m20 6-11 11-5-5"/></svg></span></span><span class="msg-lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2v20" fill="currentColor"/></svg>Grayscale</span></button>
+        </div>
+      </div>
+
+      <div class="map-tools">
+        <button class="mt-btn" id="mtFull" aria-label="Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+        <div class="mt-zoom">
+          <button id="mtZoomIn" aria-label="Zoom in">+</button>
+          <button id="mtZoomOut" aria-label="Zoom out">&minus;</button>
+        </div>
+      </div>
+
+      <div class="map-fab">
+        <button id="fabReport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 12v6M9 15h6"/></svg>Report<br>Issue</button>
+        <button id="fabLocate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/></svg>Locate<br>Me</button>
+        <button id="fabAi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M5 12H1M23 12h-4M18.4 5.6 15.5 8.5M8.5 15.5l-2.9 2.9M18.4 18.4l-2.9-2.9M8.5 8.5 5.6 5.6"/></svg>AI<br>Ask</button>
+        <button onclick="location.href='/stats'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 17V9M13 17V5M18 17v-6"/></svg>Insights</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RIGHT PANEL ============ -->
+  <aside class="map-col map-col-right">
+    <div class="rp">
+      <div class="rp-toggle" id="rpToggle">
+        <button class="on" data-view="active">Active <span class="cnt" id="cntActive">0</span></button>
+        <button data-view="resolved">Resolved <span class="cnt" id="cntResolved">0</span></button>
+      </div>
+
+      <div class="rp-stats">
+        <div class="rp-stat new">
+          <span class="rs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></span>
+          <span class="rs-text"><span class="rs-num" id="statNew">0</span><span class="rs-lbl">New Issues</span></span>
+        </div>
+        <div class="rp-stat res">
+          <span class="rs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></span>
+          <span class="rs-text"><span class="rs-num" id="statResolved">0</span><span class="rs-lbl">Resolved</span></span>
+        </div>
+      </div>
+
+      <div class="rp-list" id="rpList"></div>
+
+      <div class="rp-more"><button id="rpMore">Load More
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button></div>
+    </div>
+  </aside>
+
+  <div class="issue-panel" id="issuePanel"><div class="ip-inner" id="issuePanelBody"></div></div>
+
+  <div class="ai-drawer" id="aiDrawer">
+    <div class="aid-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M5 12H1M23 12h-4M18.4 5.6 15.5 8.5M8.5 15.5l-2.9 2.9M18.4 18.4l-2.9-2.9M8.5 8.5 5.6 5.6"/></svg>
+      <span>AI Assistant</span>
+      <button id="aiClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="aid-body" id="aiBody">
+      <p class="aid-hint">Ask anything about civic issues in the city.</p>
+    </div>
+    <form class="aid-form" id="aiForm">
+      <input type="text" id="aiInput" placeholder="e.g. Which area has the most potholes?" autocomplete="off">
+      <button type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/></svg></button>
+    </form>
+  </div>
+
+</div>
+
+{% set report_standalone = False %}
+{% include 'partials/report_modal.html' %}
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+window.AP_MAP = {
+  maptilerKey: {{ (maptiler_key or '')|tojson }},
+  maptilerStyle: {{ (maptiler_style or 'hybrid')|tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+<script>
+(function () {
+  var scrim = document.getElementById('reportScrim');
+  var open = document.getElementById('fabReport');
+  var close = document.getElementById('reportClose');
+  if (open && scrim) open.addEventListener('click', function () { scrim.hidden = false; document.body.style.overflow = 'hidden'; });
+  if (close && scrim) close.addEventListener('click', function () { scrim.hidden = true; document.body.style.overflow = ''; });
+  if (scrim) scrim.addEventListener('click', function (e) { if (e.target === scrim) { scrim.hidden = true; document.body.style.overflow = ''; } });
+})();
+</script>
+{% endblock %}
